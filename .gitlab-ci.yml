@@ -1,0 +1,75 @@
+include:
+  - file:
+      - ci/gitlab/docker.yml
+      - ci/gitlab/rebase.yml
+      - ci/gitlab/automr.yml
+      - ci/options/golang.yml
+    project: irz/tamerlan/dds-shared
+    ref: main
+
+stages:
+  - check
+  - build
+  - test
+  - deploy
+#  - test-deploy
+
+test:
+  stage: test
+  image: golang:$GO_VER
+  services: []
+  variables:
+    GOWORK: "off"
+  before_script:
+    - echo "machine dev.mpksoft.ru login oauth2 password $GOMOD_TOKEN" > ~/.netrc
+    - git config --global http.sslVerify false
+    - go env -w GOINSECURE=dev.mpksoft.ru
+    - go mod tidy
+  script:
+    - go test ./... -v
+
+images:
+  stage: build
+  script:
+    - devspace build
+
+publish:
+  stage: deploy
+  variables:
+    PUBLISH_REGISTRY_IMAGE: $PUBLIC_REGISTRY_IMAGE
+  script:
+    - devspace build --disable-profile-activation
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: never
+    - when: on_success
+
+dds-archive:
+  stage: deploy
+  image: $CI_REGISTRY/irz/tamerlan/dds-control/update:$IMAGE_TAG
+  services: []
+  variables:
+    HOST_ADDR: "$ENVIRONMENT.$STAGES_DOMAIN"
+    HOST_USER: "user"
+    HOST_PASS: "user"
+  before_script:
+    - apk add sshpass openssh-client
+    - cd /provision
+  script:
+    - sshpass -p "$HOST_PASS" scp -o StrictHostKeyChecking=no $HOST_USER@$HOST_ADDR:/var/opt/dds/configs/system.yaml /provision/group_vars/production.yml
+    - ansible-playbook update-online.yml -i inventory/production --tags $CI_PROJECT_NAME -e image_tag=$IMAGE_TAG -e online=yes -e ansible_host=$HOST_ADDR -e ansible_user=$HOST_USER -e ansible_ssh_pass=$HOST_PASS
+  parallel:
+    matrix:
+      - ENVIRONMENT: [dev, qa, demo]
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "develop" && $ENVIRONMENT == "dev"'
+      variables:
+        IMAGE_TAG: $CI_COMMIT_BRANCH
+    - if: '$CI_COMMIT_BRANCH == "staging" && $ENVIRONMENT == "qa"'
+      variables:
+        IMAGE_TAG: $CI_COMMIT_BRANCH
+    - if: '$CI_COMMIT_BRANCH == "staging" && $ENVIRONMENT == "demo"'
+      variables:
+        IMAGE_TAG: $CI_COMMIT_BRANCH
+      needs: ["publish"]
+      when: manual

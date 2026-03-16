@@ -1,0 +1,37 @@
+services:
+
+  postgres:
+    container_name: sentinel-archive-postgres
+    image: postgres:16-alpine
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: archive
+      POSTGRES_USER: archive
+      POSTGRES_PASSWORD: password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  sentinel-archive:
+    container_name: sentinel-archive-api
+    image: ${CI_REGISTRY_IMAGE}/api:${IMAGE_TAG}
+    command: ["/bin/sh", "-c", "migrations/apply.sh && exec ./sentinel-archive-api -debug"]
+    ports:
+      - "8990:8990"
+    environment:
+      - LISTEN_HOST=0.0.0.0
+      - LISTEN_PORT=8990
+      - RETENTION=180
+      - DB_PG_HOST=postgres
+      - DB_PG_PORT=5432
+      - DB_PG_NAME=archive
+      - DB_PG_USER=archive
+      - DB_PG_PASS=password
+      - LOG_LEVEL=debug
+    depends_on:
+      - postgres
+    restart: unless-stopped
+
+volumes:
+  postgres_data:

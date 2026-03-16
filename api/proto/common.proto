@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package api.v1;
+
+import "google/protobuf/timestamp.proto";
+import "buf/validate/validate.proto";
+
+message Alarm {
+    optional string id = 1 [(buf.validate.field).required = true, (buf.validate.field).string.uuid = true];
+    optional string source_id = 2 [(buf.validate.field).required = true, (buf.validate.field).string.uuid = true];
+    optional string class_name = 3 [(buf.validate.field).required = true];
+    repeated double frequencies = 4 [(buf.validate.field).required = true];
+    optional google.protobuf.Timestamp detected_at = 5 [(buf.validate.field).required = true];
+    optional uint32 detect_count = 6 [(buf.validate.field).required = true];
+    optional google.protobuf.Timestamp last_updated = 7 [(buf.validate.field).required = true];
+}
+
+message Suppression {
+    optional string id = 1 [(buf.validate.field).required = true, (buf.validate.field).string.uuid = true];
+    optional string jammer_id = 2 [(buf.validate.field).required = true, (buf.validate.field).string.uuid = true];
+    optional string source_id = 3 [(buf.validate.field).required = true, (buf.validate.field).string.uuid = true];
+    repeated string alarm_classes = 4 [(buf.validate.field).required = true];
+    repeated string alarm_ids = 5 [(buf.validate.field).required = true, (buf.validate.field).repeated.items.string.uuid = true];
+    repeated string channels = 6 [(buf.validate.field).required = true];
+    optional google.protobuf.Timestamp started_at = 7 [(buf.validate.field).required = true];
+    optional google.protobuf.Timestamp ended_at = 8 [(buf.validate.field).required = true];
+    optional uint32 attempt_count = 9 [(buf.validate.field).required = true];
+}
+
+message SuppressionEvent {
+    optional bool working = 1 [(buf.validate.field).required = true];
+    optional string jammer_id = 2 [(buf.validate.field).required = true, (buf.validate.field).string.uuid = true];
+    optional string source_id = 3 [(buf.validate.field).required = true, (buf.validate.field).string.uuid = true];
+    repeated string alarm_classes = 4 [(buf.validate.field).required = true];
+    repeated string alarm_ids = 5 [(buf.validate.field).required = true, (buf.validate.field).repeated.items.string.uuid = true];
+    repeated string channels = 6 [(buf.validate.field).required = true];
+    optional google.protobuf.Timestamp timestamp = 7 [(buf.validate.field).required = true];
+}

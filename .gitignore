@@ -1,0 +1,13 @@
+# Ignore DevSpace cache and log folder
+.devspace/
+
+# Generated stuff
+go.work.sum
+
+# unneded at the moment
+docs/*.openapi.yaml
+
+# IDE profiles
+.idea
+.vscode
+.gitlab-ci-local/

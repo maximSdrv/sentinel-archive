@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+package api.v1;
+
+import "google/protobuf/empty.proto";
+
+import "common.proto";
+
+service AddToArchiveService {
+    rpc AddAlarm(Alarm) returns (google.protobuf.Empty) {}
+    rpc AddSuppressionEvent(SuppressionEvent) returns (google.protobuf.Empty) {}
+}

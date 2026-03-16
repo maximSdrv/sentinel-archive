@@ -1,0 +1,63 @@
+version: v2beta1
+name: sentinel-archive
+
+vars:
+  DEVSPACE_ENV_FILE: "configs/dev.env"
+
+pipelines:
+  build: |-
+    build_images ${@:---all} -t $IMAGE_TAG
+
+  deploy: |-
+    export "$@"
+    docker compose --env-file $DEVSPACE_ENV_FILE up -d
+
+  purge: |-
+    docker compose down "$@" --remove-orphans
+
+
+commands:
+  logs: |-
+    docker compose logs -f "$@"
+
+  dev: |-
+    while [ -n "$1" ]; do
+      [ "$1" = "--" ] && break
+      export "$1"
+      shift
+    done
+    shift
+    docker compose up -d postgres
+    migrations/apply.sh && go run main.go -debug "$@"
+
+  gen: |-
+    bash scripts/gen.sh
+
+  validate: |-
+    buf lint api/proto
+
+  gen-migration: |-
+    atlas migrate diff "$1" \
+      --dir "file://migrations" \
+      --to "gorm://postgres://$DB_PG_USER:$DB_PG_PASS@$DB_PG_HOST:$DB_PG_PORT/$DB_PG_NAME?sslmode=disable" \
+      --dev-url "docker://postgres/16/dev"
+
+  status-migration: |-
+    atlas migrate status \
+      --dir "file://migrations" \
+      --url postgres://$DB_PG_USER:$DB_PG_PASS@$DB_PG_HOST:$DB_PG_PORT/$DB_PG_NAME?sslmode=disable
+
+  format: |-
+    gofmt -w internal/
+
+  lint: |-
+    buf lint api/proto
+
+  lock: |-
+    [[ -n "$@" ]] && GOTOOLCHAIN=local go get "$@" || go mod tidy
+
+  clean: |-
+    docker builder prune --filter type=exec.cachemount -f
+
+  test: |-
+    go run tests/test-alarm-sender/alarm_sender.go -server http://localhost:8990 "$@"
