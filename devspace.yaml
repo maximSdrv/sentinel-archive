@@ -28,6 +28,7 @@ commands:
     done
     shift
     docker compose up -d postgres
+    until docker exec sentinel-archive-postgres pg_isready -U archive -d archive; do sleep 1; done
     migrations/apply.sh && go run main.go -debug "$@"
 
   gen: |-
